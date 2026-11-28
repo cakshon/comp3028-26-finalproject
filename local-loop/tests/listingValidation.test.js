@@ -1,62 +1,115 @@
-import express from 'express';
-import request from 'supertest';
+
+import { describe, test, mock } from 'node:test';
+import assert from 'node:assert/strict';
+
 import validateListing from '../src/middlewares/validateListing.js';
 
-const app = express();
-app.use(express.json());
+// Create valid listing data
+function validListing() {
+    return {
+        category: 'Bakery',
+        quantity: 10,
+        collectionLocation: 'Surabaya',
+        storageRequirements: 'Room temperature',
+        allergenInformation: 'Contains gluten',
+        collectionDeadline: new Date(
+            Date.now() + 86400000
+        ).toISOString()
+    };
+}
 
-// Test-only route for the listing middleware
-app.post('/api/listings', validateListing, (req, res) => {
-    res.status(200).json({ message: 'Valid listing' });
-});
+// Create mock Express request and response
+function validate(body) {
+    const req = { body };
 
-// Generate valid listing data for testing
-const validListing = () => ({
-    category: 'Bakery',
-    quantity: 10,
-    collectionLocation: 'Surabaya',
-    storageRequirements: 'Room temperature',
-    allergenInformation: 'Contains wheat',
-    collectionDeadline: new Date(
-        Date.now() + 24 * 60 * 60 * 1000
-    ).toISOString()
-});
+    const res = {
+        status: mock.fn(),
+        json: mock.fn()
+    };
 
-describe('Food Listing Validation', () => {
+    res.status.mock.mockImplementation(() => res);
 
-    test('accepts a valid listing', async () => {
-        const response = await request(app)
-            .post('/api/listings')
-            .send(validListing());
+    const next = mock.fn();
 
-        expect(response.statusCode).toBe(200);
+    validateListing(req, res, next);
+
+    return { res, next };
+}
+
+describe('Listing validation', () => {
+
+    // Test 1: Valid listing
+    test('should accept valid listing data', () => {
+        const { res, next } = validate(validListing());
+
+        assert.equal(next.mock.callCount(), 1);
+        assert.equal(res.status.mock.callCount(), 0);
     });
 
-    test('rejects a negative quantity', async () => {
-        const response = await request(app)
-            .post('/api/listings')
-            .send({ ...validListing(), quantity: -5 });
+    // Test 2: Missing required text fields
+    test('should reject missing required text fields', () => {
+        const listing = validListing();
 
-        expect(response.statusCode).toBe(400);
+        listing.category = '';
+        listing.collectionLocation = '';
+        listing.storageRequirements = '';
+        listing.allergenInformation = '';
+
+        const { res, next } = validate(listing);
+
+        assert.equal(res.status.mock.calls[0].arguments[0], 400);
+        assert.equal(next.mock.callCount(), 0);
+
+        const errors = res.json.mock.calls[0].arguments[0].errors;
+
+        assert.ok(errors.includes('category is required'));
+        assert.ok(errors.includes('collectionLocation is required'));
+        assert.ok(errors.includes('storageRequirements is required'));
+        assert.ok(errors.includes('allergenInformation is required'));
     });
 
-    test('rejects a missing category', async () => {
-        const response = await request(app)
-            .post('/api/listings')
-            .send({ ...validListing(), category: '' });
+    // Test 3: Invalid quantity
+    test('should reject invalid quantities', () => {
+        for (const quantity of [0, -1, '10', NaN, Infinity]) {
+            const listing = validListing();
 
-        expect(response.statusCode).toBe(400);
+            listing.quantity = quantity;
+
+            const { res, next } = validate(listing);
+
+            assert.equal(
+                res.status.mock.calls[0].arguments[0],
+                400
+            );
+
+            assert.equal(next.mock.callCount(), 0);
+        }
     });
 
-    test('rejects an expired collection deadline', async () => {
-        const response = await request(app)
-            .post('/api/listings')
-            .send({
-                ...validListing(),
-                collectionDeadline: '2020-01-01T12:00:00Z'
-            });
+    // Test 4: Invalid collection deadline
+    test('should reject an invalid collection deadline', () => {
+        const listing = validListing();
 
-        expect(response.statusCode).toBe(400);
+        listing.collectionDeadline = 'invalid-date';
+
+        const { res, next } = validate(listing);
+
+        assert.equal(res.status.mock.calls[0].arguments[0], 400);
+        assert.equal(next.mock.callCount(), 0);
+    });
+
+    // Test 5: Collection deadline in the past
+    test('should reject a past collection deadline', () => {
+        const listing = validListing();
+
+        listing.collectionDeadline = new Date(
+            Date.now() - 86400000
+        ).toISOString();
+
+        const { res, next } = validate(listing);
+
+        assert.equal(res.status.mock.calls[0].arguments[0], 400);
+        assert.equal(next.mock.callCount(), 0);
     });
 
 });

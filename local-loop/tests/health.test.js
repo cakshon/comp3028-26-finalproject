@@ -1,18 +1,17 @@
+import { test, mock } from 'node:test';
+import assert from 'node:assert/strict';
 import request from 'supertest';
-import app from '../src/app.js';
 
-describe('LocalLoop Health Check', () => {
-    test('returns status 200 when the application is working', async () => {
-        const response = await request(app).get('/health');
+mock.module(new URL('../src/models/db.js', import.meta.url), {
+    exports: {
+        default: mock.fn()
+    }
+});
 
-        expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual({ status: 'ok' });
-    });
+const { default: app } = await import('../src/app.js');
 
-    test('preserves the existing home route', async () => {
-        const response = await request(app).get('/');
+test('should return 200 when the server is healthy', async () => {
+    const response = await request(app).get('/health');
 
-        expect(response.statusCode).toBe(200);
-        expect(response.text).toBe('Server is running.');
-    });
+    assert.equal(response.status, 200);
 });

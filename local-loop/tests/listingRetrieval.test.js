@@ -1,60 +1,83 @@
-import { jest } from '@jest/globals';
+
+import { describe, test, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
 import request from 'supertest';
 
-const sql = jest.fn();
+const sql = mock.fn();
 
-jest.unstable_mockModule('../src/models/db.js', () => ({
-    default: sql,
-}));
+mock.module(new URL('../src/models/db.js', import.meta.url), {
+    exports: {
+        default: sql
+    }
+});
 
 const { default: app } = await import('../src/app.js');
 
-describe('Retrieve food listings', () => {
+describe('GET /api/listings', () => {
+
     beforeEach(() => {
-        sql.mockReset();
-    });
-
-    afterEach(() => {
-        jest.restoreAllMocks();
-    });
-
-    test('returns saved listings', async () => {
-        const listings = [
-            {
-                listingID: 1,
-                organisationID: 900001,
-                listingName: 'Surplus bread',
-                reservationStatus: '0',
-            },
-        ];
-
-        sql.mockResolvedValue(listings);
-
-        const response = await request(app).get('/api/listings');
-
-        expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual({ listings });
-        expect(sql).toHaveBeenCalledTimes(1);
-    });
-
-    test('returns an empty list when there are no listings', async () => {
-        sql.mockResolvedValue([]);
-
-        const response = await request(app).get('/api/listings');
-
-        expect(response.statusCode).toBe(200);
-        expect(response.body).toEqual({ listings: [] });
-    });
-
-    test('returns a safe response when the database fails', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => {});
-        sql.mockRejectedValue(new Error('Internal database details'));
-
-        const response = await request(app).get('/api/listings');
-
-        expect(response.statusCode).toBe(500);
-        expect(response.body).toEqual({
-            message: 'Unable to retrieve listings.',
+        sql.mock.resetCalls();
+        sql.mock.mockImplementation(async () => {
+            throw new Error('Unexpected database call');
         });
     });
+
+    // Test 1: Retrieve existing listings
+    test('should retrieve all food listings', async () => {
+        const listings = [
+            {
+                listingID: 2,
+                organisationID: 1,
+                listingName: 'Fresh Rice',
+                reservationStatus: '0'
+            },
+            {
+                listingID: 1,
+                organisationID: 1,
+                listingName: 'Fresh Bread',
+                reservationStatus: '0'
+            }
+        ];
+
+        sql.mock.mockImplementation(async () => listings);
+
+        const response = await request(app)
+            .get('/api/listings');
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(response.body, { listings });
+        assert.equal(sql.mock.callCount(), 1);
+    });
+
+    // Test 2: No listings exist
+    test('should return an empty array when no listings exist', async () => {
+        sql.mock.mockImplementation(async () => []);
+
+        const response = await request(app)
+            .get('/api/listings');
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(response.body, {
+            listings: []
+        });
+    });
+
+    // Test 3: Handle database errors
+    test('should handle database errors', async (t) => {
+        t.mock.method(console, 'error', () => {});
+
+        sql.mock.mockImplementation(async () => {
+            throw new Error('Database error');
+        });
+
+        const response = await request(app)
+            .get('/api/listings');
+
+        assert.equal(response.status, 500);
+        assert.equal(
+            response.body.message,
+            'Unable to retrieve listings.'
+        );
+    });
+
 });

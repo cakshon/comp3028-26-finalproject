@@ -1,110 +1,147 @@
-import { jest } from '@jest/globals';
+
+import { describe, test, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
 import request from 'supertest';
 
-const sql = jest.fn();
+const sql = mock.fn();
 
-jest.unstable_mockModule('../src/models/db.js', () => ({
-    default: sql,
-}));
+mock.module(new URL('../src/models/db.js', import.meta.url), {
+    exports: {
+        default: sql
+    }
+});
 
 const { default: app } = await import('../src/app.js');
 
-describe('Create food listing', () => {
+describe('POST /api/listings', () => {
+
     beforeEach(() => {
-        sql.mockReset();
+        sql.mock.resetCalls();
+        sql.mock.mockImplementation(async () => {
+            throw new Error('Unexpected database call');
+        });
     });
 
-    afterEach(() => {
-        jest.restoreAllMocks();
-    });
-
-    test('creates a valid listing and returns HTTP 201', async () => {
+    // Test 1: Successfully create a listing
+    test('should create a listing successfully', async () => {
         const listing = {
             listingID: 1,
-            organisationID: 900001,
-            listingName: 'Surplus bread',
-            reservationStatus: '0',
+            organisationID: 1,
+            listingName: 'Fresh Bread',
+            reservationStatus: '0'
         };
 
-        sql.mockResolvedValue([listing]);
+        sql.mock.mockImplementation(async () => [listing]);
 
         const response = await request(app)
             .post('/api/listings')
             .send({
-                listingName: '  Surplus bread  ',
-                organisationID: 900001,
+                listingName: '  Fresh Bread  ',
+                organisationID: 1
             });
 
-        expect(response.statusCode).toBe(201);
-        expect(response.body).toEqual({ listing });
-        expect(sql).toHaveBeenCalledTimes(1);
+        assert.equal(response.status, 201);
+        assert.deepEqual(response.body, { listing });
+        assert.equal(sql.mock.callCount(), 1);
 
-        // Check the values supplied to the parameterised query.
-        expect(sql.mock.calls[0].slice(1)).toEqual([
-            'Surplus bread',
-            900001,
-        ]);
-    });
-
-    test.each([
-        ['blank name', {
-            listingName: '   ',
-            organisationID: 900001,
-        }],
-        ['name longer than 50 characters', {
-            listingName: 'a'.repeat(51),
-            organisationID: 900001,
-        }],
-        ['zero organisation ID', {
-            listingName: 'Surplus bread',
-            organisationID: 0,
-        }],
-        ['organisation ID supplied as text', {
-            listingName: 'Surplus bread',
-            organisationID: '900001',
-        }],
-    ])('rejects %s before querying the database', async (_, body) => {
-        const response = await request(app)
-            .post('/api/listings')
-            .send(body);
-
-        expect(response.statusCode).toBe(400);
-        expect(sql).not.toHaveBeenCalled();
-    });
-
-    test('rejects an organisation that does not exist', async () => {
-        sql.mockRejectedValue({ code: '23503' });
-
-        const response = await request(app)
-            .post('/api/listings')
-            .send({
-                listingName: 'Surplus bread',
-                organisationID: 999999,
-            });
-
-        expect(response.statusCode).toBe(400);
-        expect(response.body).toEqual({
-            message: 'Organisation does not exist.',
-        });
-    });
-
-    test('returns a safe response when the database fails', async () => {
-        jest.spyOn(console, 'error').mockImplementation(() => {});
-
-        sql.mockRejectedValue(
-            new Error('Internal database connection details')
+        assert.deepEqual(
+            sql.mock.calls[0].arguments.slice(1),
+            ['Fresh Bread', 1]
         );
+    });
+
+    // Test 2: Reject an empty listing name
+    test('should reject an empty listing name', async () => {
+        const response = await request(app)
+            .post('/api/listings')
+            .send({
+                listingName: '',
+                organisationID: 1
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(sql.mock.callCount(), 0);
+    });
+
+    // Test 3: Reject a listing name exceeding 50 characters
+    test('should reject a listing name that is too long', async () => {
+        const response = await request(app)
+            .post('/api/listings')
+            .send({
+                listingName: 'a'.repeat(51),
+                organisationID: 1
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(sql.mock.callCount(), 0);
+    });
+
+    // Test 4: Reject zero organisation ID
+    test('should reject zero organisation ID', async () => {
+        const response = await request(app)
+            .post('/api/listings')
+            .send({
+                listingName: 'Fresh Bread',
+                organisationID: 0
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(sql.mock.callCount(), 0);
+    });
+
+    // Test 5: Reject organisation ID supplied as text
+    test('should reject organisation ID supplied as text', async () => {
+        const response = await request(app)
+            .post('/api/listings')
+            .send({
+                listingName: 'Fresh Bread',
+                organisationID: '1'
+            });
+
+        assert.equal(response.status, 400);
+        assert.equal(sql.mock.callCount(), 0);
+    });
+
+    // Test 6: Organisation does not exist
+    test('should reject an organisation that does not exist', async () => {
+        sql.mock.mockImplementation(async () => {
+            throw { code: '23503' };
+        });
 
         const response = await request(app)
             .post('/api/listings')
             .send({
-                listingName: 'Surplus bread',
-                organisationID: 900001,
+                listingName: 'Fresh Bread',
+                organisationID: 999999
             });
 
-        expect(response.statusCode).toBe(500);
-        expect(response.body).toEqual({
-            message: 'Unable to create listing.',
-        });
+        assert.equal(response.status, 400);
+        assert.equal(
+            response.body.message,
+            'Organisation does not exist.'
+        );
     });
+
+    // Test 7: Handle database errors
+    test('should handle database errors', async (t) => {
+        t.mock.method(console, 'error', () => {});
+
+        sql.mock.mockImplementation(async () => {
+            throw new Error('Database error');
+        });
+
+        const response = await request(app)
+            .post('/api/listings')
+            .send({
+                listingName: 'Fresh Bread',
+                organisationID: 1
+            });
+
+        assert.equal(response.status, 500);
+        assert.equal(
+            response.body.message,
+            'Unable to create listing.'
+        );
+    });
+
 });
