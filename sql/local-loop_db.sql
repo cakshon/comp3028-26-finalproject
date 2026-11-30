@@ -21,7 +21,7 @@ CREATE TABLE FoodListing (
     listingName varchar(50) NOT NULL,
     reservationStatus bit NOT NULL,
     CONSTRAINT pk PRIMARY KEY (listingID),
-    CONSTRAINT fk FOREIGN KEY (organisationID) REFERENCES Organisation
+    CONSTRAINT fk FOREIGN KEY (organisationID) REFERENCES Organisation(organisationID) ON DELETE RESTRICT
 );
 
 CREATE TABLE Reservation (
