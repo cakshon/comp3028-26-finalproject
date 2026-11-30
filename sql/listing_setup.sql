@@ -1,3 +1,4 @@
+
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS Organisation (
@@ -13,5 +14,15 @@ CREATE TABLE IF NOT EXISTS FoodListing (
     listingName varchar(50) NOT NULL,
     reservationStatus bit NOT NULL
 );
+
+-- Add additional food listing information
+ALTER TABLE FoodListing
+    ADD COLUMN IF NOT EXISTS category text,
+    ADD COLUMN IF NOT EXISTS quantity double precision
+        CHECK (quantity > 0 AND quantity < 'Infinity'::double precision),
+    ADD COLUMN IF NOT EXISTS collectionLocation text,
+    ADD COLUMN IF NOT EXISTS storageRequirements text,
+    ADD COLUMN IF NOT EXISTS allergenInformation text,
+    ADD COLUMN IF NOT EXISTS collectionDeadline timestamptz;
 
 COMMIT;
