@@ -10,11 +10,10 @@ import {
 
 const router = express.Router();
 
-router.route("/")
-  .post(postOrganisation)
-  .get(getOrganisations);
-router.patch("/:organisationID/approval", patchOrganisationApproval);
-router.route("/:organisationID")
+router.post("/register/organisation", postOrganisation);
+router.get("/organisations", getOrganisations);
+router.patch("/organisations/:organisationID/approval", patchOrganisationApproval);
+router.route("/organisations/:organisationID")
   .get(getOrganisation)
   .patch(patchOrganisation)
   .delete(removeOrganisation);

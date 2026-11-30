@@ -9,10 +9,9 @@ import {
 
 const router = express.Router();
 
-router.route("/")
-  .post(postUser)
-  .get(getUsers);
-router.route("/:userID")
+router.post("/register/user", postUser);
+router.get("/users", getUsers);
+router.route("/users/:userID")
   .get(getUser)
   .patch(patchUser)
   .delete(removeUser);

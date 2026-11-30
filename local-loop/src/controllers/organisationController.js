@@ -1,7 +1,7 @@
 import sql from "../models/db.js";
 import { readEmail, readID, readName, rejectUnknownFields } from "../middlewares/validation.js";
 
-const organisationFields = sql`organisationid AS "organisationID", organisationname AS "organisationName", contactemail AS "contactEmail", approvalstatus AS "approvalStatus"`;
+const organisationFields = sql`organisationid AS "organisationID", organisationname AS "organisationName", contactemail AS "contactEmail", CASE WHEN approvalstatus = B'1' THEN TRUE ELSE FALSE END AS "approvalStatus"`;
 
 function requireOrganisation(organisation) {
   if (!organisation) {
@@ -75,7 +75,7 @@ export async function patchOrganisationApproval(req, res) {
   const organisationID = readID(req.params.organisationID, "organisationID");
   const [organisation] = await sql`
     UPDATE organisation
-    SET approvalstatus = ${req.body.approvalStatus}
+    SET approvalstatus = CASE WHEN ${req.body.approvalStatus} THEN B'1' ELSE B'0' END
     WHERE organisationid = ${organisationID}
     RETURNING ${organisationFields}
   `;
@@ -84,6 +84,18 @@ export async function patchOrganisationApproval(req, res) {
 
 export async function removeOrganisation(req, res) {
   const organisationID = readID(req.params.organisationID, "organisationID");
+  const [{ hasListings }] = await sql`
+    SELECT EXISTS (
+      SELECT 1
+      FROM foodlisting
+      WHERE organisationid = ${organisationID}
+    ) AS "hasListings"
+  `;
+  if (hasListings) {
+    const error = new Error("Cannot delete an organisation while it has food listings.");
+    error.status = 409;
+    throw error;
+  }
   const [organisation] = await sql`
     DELETE FROM organisation
     WHERE organisationid = ${organisationID}
