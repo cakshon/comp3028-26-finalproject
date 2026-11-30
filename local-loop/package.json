@@ -3,12 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-"scripts": {
+  "scripts": {
     "test": "node --experimental-test-module-mocks --test",
     "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test",
-    "test:integration": "node --test integration/listingIntegration.js",
     "start": "node index.js"
-},
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",

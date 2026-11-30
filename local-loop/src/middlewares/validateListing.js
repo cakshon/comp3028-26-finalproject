@@ -1,32 +1,58 @@
-// Shared validation rules for POST and PATCH.
-export const isNonEmptyText = value =>
-    typeof value === 'string' && value.trim() !== '';
 
-export const isValidQuantity = value => Number.isFinite(value) && value > 0;
+const validateListing = (req, res, next) => {
+    const {
+        category,
+        quantity,
+        collectionLocation,
+        storageRequirements,
+        allergenInformation,
+        collectionDeadline
+    } = req.body;
 
-export const isFutureDeadline = value =>
-    typeof value === 'string' && Date.parse(value) > Date.now();
-
-export const textFields = [
-    'category', 'collectionLocation', 'storageRequirements', 'allergenInformation'
-];
-
-export default function validateListing(req, res, next) {
-    const body = req.body ?? {};
     const errors = [];
 
-    for (const field of textFields) {
-        if (!isNonEmptyText(body[field])) errors.push(`${field} is required`);
+    // Check required text fields
+    const textFields = {
+        category,
+        collectionLocation,
+        storageRequirements,
+        allergenInformation
+    };
+
+    for (const [field, value] of Object.entries(textFields)) {
+        if (typeof value !== 'string' || value.trim() === '') {
+            errors.push(`${field} is required`);
+        }
     }
 
-    if (!isValidQuantity(body.quantity)) {
+    // Quantity must be a positive number
+    if (
+        typeof quantity !== 'number' ||
+        !Number.isFinite(quantity) ||
+        quantity <= 0
+    ) {
         errors.push('Quantity must be greater than zero');
     }
-    if (!isFutureDeadline(body.collectionDeadline)) {
+
+    // Collection deadline must be a valid future date
+    if (
+        typeof collectionDeadline !== 'string' ||
+        !Number.isFinite(Date.parse(collectionDeadline)) ||
+        Date.parse(collectionDeadline) <= Date.now()
+    ) {
         errors.push('Collection deadline must be a valid future date');
     }
+
+    // Reject the request if validation fails
     if (errors.length > 0) {
-        return res.status(400).json({ message: 'Invalid listing data', errors });
+        return res.status(400).json({
+            message: 'Invalid listing data',
+            errors
+        });
     }
+
+    // Continue to the next middleware or controller
     next();
-}
+};
+
+export default validateListing;
