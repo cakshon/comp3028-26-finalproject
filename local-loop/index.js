@@ -3,21 +3,22 @@ import express from "express";
 import userRouter from "./src/routes/userRoutes.js";
 import organisationRouter from "./src/routes/organisationRoutes.js";
 import { errorHandler } from "./src/middlewares/errorHandler.js";
+import app from './src/app.js';
 
-const app = express();
+const exp = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use("/api/users", userRouter);
-app.use("/api/organisations", organisationRouter);
+exp.use(express.json());
+exp.use(express.urlencoded({ extended: true }));
+exp.use("/api/users", userRouter);
+exp.use("/api/organisations", organisationRouter);
 
-app.get("/", (req, res) => {
+exp.get("/", (req, res) => {
   res.send("Server is running.");
 });
 
-app.use(errorHandler);
+exp.use(errorHandler);
 
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running on http://localhost:${PORT}`);
 });

@@ -3,10 +3,12 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+"scripts": {
+    "test": "node --experimental-test-module-mocks --test",
+    "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test",
+    "test:integration": "node --test integration/listingIntegration.js",
     "start": "node index.js"
-  },
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
@@ -16,5 +18,8 @@
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "postgres": "^4.1.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }
