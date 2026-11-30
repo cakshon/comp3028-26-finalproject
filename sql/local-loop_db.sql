@@ -2,6 +2,7 @@ CREATE TABLE Organisation (
     organisationID int,
     organisationName varchar(50),
     contactEmail varchar(50),
+    passwordHash text NOT NULL,
     approvalStatus boolean DEFAULT false,
     CONSTRAINT pk PRIMARY KEY (organisationID)
 );

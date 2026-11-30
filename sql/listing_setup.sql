@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS Organisation (
     organisationID int PRIMARY KEY,
     organisationName varchar(50),
     contactEmail varchar(50),
-    approvalStatus bit NOT NULL DEFAULT B'0'
+    passwordHash text,
+    approvalStatus boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE IF NOT EXISTS FoodListing (

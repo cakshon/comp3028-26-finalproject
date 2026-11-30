@@ -1,7 +1,14 @@
+import bcrypt from "bcrypt";
 import sql from "../models/db.js";
-import { readEmail, readID, readName, rejectUnknownFields } from "../middlewares/validation.js";
+import {
+  readEmail,
+  readID,
+  readName,
+  readPassword,
+  rejectUnknownFields
+} from "../middlewares/validation.js";
 
-const organisationFields = sql`organisationid AS "organisationID", organisationname AS "organisationName", contactemail AS "contactEmail", CASE WHEN approvalstatus = B'1' THEN TRUE ELSE FALSE END AS "approvalStatus"`;
+const organisationFields = sql`organisationid AS "organisationID", organisationname AS "organisationName", contactemail AS "contactEmail", approvalstatus AS "approvalStatus"`;
 
 function requireOrganisation(organisation) {
   if (!organisation) {
@@ -12,13 +19,33 @@ function requireOrganisation(organisation) {
   return organisation;
 }
 
+function requireOrganisationAccess(req, organisationID) {
+  if (
+    req.user.role !== "admin"
+    && req.user.organisationID !== organisationID
+  ) {
+    const error = new Error("You can only manage your own organisation account.");
+    error.status = 403;
+    throw error;
+  }
+}
+
 export async function postOrganisation(req, res) {
-  const organisationID = readID(req.body.organisationID, "organisationID");
-  const organisationName = readName(req.body.organisationName, "organisationName");
-  const contactEmail = readEmail(req.body.contactEmail, "contactEmail");
+  const body = req.body ?? {};
+  rejectUnknownFields(
+    body,
+    ["organisationID", "organisationName", "contactEmail", "password"],
+    "Only organisationID, organisationName, contactEmail, and password can be provided."
+  );
+  const organisationID = readID(body.organisationID, "organisationID");
+  const organisationName = readName(body.organisationName, "organisationName");
+  const contactEmail = readEmail(body.contactEmail, "contactEmail");
+  const passwordHash = await bcrypt.hash(readPassword(body.password), 12);
   const [organisation] = await sql`
-    INSERT INTO organisation (organisationid, organisationname, contactemail)
-    VALUES (${organisationID}, ${organisationName}, ${contactEmail})
+    INSERT INTO organisation (
+      organisationid, organisationname, contactemail, passwordhash
+    )
+    VALUES (${organisationID}, ${organisationName}, ${contactEmail}, ${passwordHash})
     RETURNING ${organisationFields}
   `;
   return res.status(201).json(organisation);
@@ -35,6 +62,7 @@ export async function getOrganisations(req, res) {
 
 export async function getOrganisation(req, res) {
   const organisationID = readID(req.params.organisationID, "organisationID");
+  requireOrganisationAccess(req, organisationID);
   const [organisation] = await sql`
     SELECT ${organisationFields}
     FROM organisation
@@ -56,6 +84,7 @@ export async function patchOrganisation(req, res) {
     ? null
     : readEmail(req.body.contactEmail, "contactEmail");
   const organisationID = readID(req.params.organisationID, "organisationID");
+  requireOrganisationAccess(req, organisationID);
   const [organisation] = await sql`
     UPDATE organisation
     SET organisationname = COALESCE(${organisationName}, organisationname),
@@ -75,7 +104,7 @@ export async function patchOrganisationApproval(req, res) {
   const organisationID = readID(req.params.organisationID, "organisationID");
   const [organisation] = await sql`
     UPDATE organisation
-    SET approvalstatus = CASE WHEN ${req.body.approvalStatus} THEN B'1' ELSE B'0' END
+    SET approvalstatus = ${req.body.approvalStatus}
     WHERE organisationid = ${organisationID}
     RETURNING ${organisationFields}
   `;

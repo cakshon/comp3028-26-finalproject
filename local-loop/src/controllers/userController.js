@@ -19,6 +19,14 @@ function requireUser(user) {
   return user;
 }
 
+function requireOwnUserOrAdmin(currentUser, requestedUserID) {
+  if (currentUser.role !== "admin" && currentUser.userID !== requestedUserID) {
+    const error = new Error("You can only access your own user account.");
+    error.status = 403;
+    throw error;
+  }
+}
+
 export async function postUser(req, res) {
   const body = req.body ?? {};
   rejectUnknownFields(
@@ -49,6 +57,7 @@ export async function getUsers(req, res) {
 
 export async function getUser(req, res) {
   const userID = readID(req.params.userID, "userID");
+  requireOwnUserOrAdmin(req.user, userID);
   const [user] = await sql`
     SELECT ${userFields}
     FROM Users
@@ -62,6 +71,7 @@ export async function patchUser(req, res) {
   const fullName = req.body.fullName === undefined ? null : readName(req.body.fullName, "fullName");
   const email = req.body.email === undefined ? null : readEmail(req.body.email);
   const userID = readID(req.params.userID, "userID");
+  requireOwnUserOrAdmin(req.user, userID);
   const [user] = await sql`
     UPDATE Users
     SET fullname = COALESCE(${fullName}, fullname),
