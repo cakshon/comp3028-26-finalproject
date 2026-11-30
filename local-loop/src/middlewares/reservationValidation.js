@@ -24,7 +24,7 @@ export function validateRequiredString(value, field) {
 
 // Check for positive Int IDs
 function validateID(value, field) {
-    const id = checkIDExistence(value, field);
+    const id = Number(value);
     if (!Number.isSafeInteger(id) || id < 1){
         throw new Error(`${field} must be a positive integer.`);
     }
@@ -35,7 +35,7 @@ function validateID(value, field) {
 export async function checkIDExistence(value, field) {
     const id = validateID(value);
     let table = "";
-    if (field = "userID") {
+    if (field == "userID") {
         table = "Users"
     } else {
         table = "FoodListing"

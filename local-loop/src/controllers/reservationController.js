@@ -3,9 +3,9 @@ import { validateRequiredString, checkIDExistence, checkListingAvailability } fr
 
 // Add new reservation record
 export async function createReservation(req, res) {
-    const listingID = checkListingAvailability(req.body.listingID, "listingID");
-    const userID = checkIDExistence(req.body.userID, "userID");
-    const nAddress = validateRequiredString(req.body.address, address);
+    const nAddress = validateRequiredString(req.body.address, "address");
+    const listingID = await checkListingAvailability(req.body.listingID, "listingID");
+    const userID = await checkIDExistence(req.body.userID, "userID");
 
     try {
         const nRes = await sql`
@@ -20,7 +20,7 @@ export async function createReservation(req, res) {
 }
 
 // Get existing reservation record
-export async function getReservation(res, req) {
+export async function getReservation(req, res) {
     const resID = checkIDExistence(req.params.id, "reservationID")
 
     try {
@@ -64,7 +64,7 @@ export async function closeReservation(res, req) {
     try {
         const closed = await sql`
         UPDATE Reservation 
-        SET deliveryStatus = 'Complete', completedAt = '${date}' 
+        SET deliveryStatus = 'Complete', completedAt = ${date} 
         WHERE reservationID = ${resID}
         `;
         return res.status(201).json(closed[0]);
