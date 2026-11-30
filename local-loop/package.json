@@ -3,20 +3,23 @@
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
-"scripts": {
+  "scripts": {
     "test": "node --experimental-test-module-mocks --test",
     "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test",
     "test:integration": "node --test integration/listingIntegration.js",
     "start": "node index.js"
-},
+  },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "postgres": "^4.1.1"
   },
   "devDependencies": {

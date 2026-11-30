@@ -30,6 +30,19 @@ export function readEmail(value, field = "email") {
   return email;
 }
 
+export function readPassword(value) {
+  if (
+    typeof value !== "string"
+    || value.length < 8
+    || Buffer.byteLength(value, "utf8") > 72
+  ) {
+    const error = new Error("password must be at least 8 characters and no more than 72 bytes.");
+    error.status = 400;
+    throw error;
+  }
+  return value;
+}
+
 export function readID(value, field) {
   const id = Number(value);
   if (!Number.isInteger(id) || id < 1) {
