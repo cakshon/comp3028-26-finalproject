@@ -55,7 +55,7 @@ export async function checkIDExistence(value, field) {
 
 // Check if listingID is available
 export async function checkListingAvailability(value, field) {
-    const id = checkIDExistence(value);
+    const id = checkIDExistence(value, field);
 
     const record = await sql`
         SELECT * FROM FoodListing
