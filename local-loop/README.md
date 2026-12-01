@@ -5,8 +5,9 @@ Chosen Business Functions:
     - Reservations
 
 Business Assumptions:
-    - Only businesses (Organisations) can post listings
-    - Approval from admins is needed to be verified as an Organisation, but is not required upon creation
+    - Only businesses (Organisations) can post listings.
+    - User and organisation registration are public. Newly registered organisations are unapproved by default.
+        - Only approved organisations can create, update, and delete their own listings; listing reads remain public.
     - [etc.]
 
 # Group Members

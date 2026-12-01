@@ -2,6 +2,7 @@ CREATE TABLE Organisation (
     organisationID int,
     organisationName varchar(50),
     contactEmail varchar(50),
+    passwordHash text NOT NULL,
     approvalStatus boolean DEFAULT false,
     CONSTRAINT pk PRIMARY KEY (organisationID)
 );
@@ -10,6 +11,7 @@ CREATE TABLE Users (
     userID int,
     fullName varchar(50),
     email varchar(50),
+    passwordHash text NOT NULL,
     isAdmin boolean DEFAULT false,
     createdAt date DEFAULT CURRENT_DATE,
     CONSTRAINT pk PRIMARY KEY (userID)

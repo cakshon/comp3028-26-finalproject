@@ -1,5 +1,12 @@
 import sql from "../models/db.js";
-import { readEmail, readID, readName, rejectUnknownFields } from "../middlewares/validation.js";
+import bcrypt from "bcrypt";
+import {
+  readEmail,
+  readID,
+  readName,
+  readPassword,
+  rejectUnknownFields
+} from "../middlewares/validation.js";
 
 const userFields = sql`userid AS "userID", fullname AS "fullName", email, isadmin AS "isAdmin", createdat AS "createdAt"`;
 
@@ -12,13 +19,28 @@ function requireUser(user) {
   return user;
 }
 
+function requireOwnUserOrAdmin(currentUser, requestedUserID) {
+  if (currentUser.role !== "admin" && currentUser.userID !== requestedUserID) {
+    const error = new Error("You can only access your own user account.");
+    error.status = 403;
+    throw error;
+  }
+}
+
 export async function postUser(req, res) {
-  const userID = readID(req.body.userID, "userID");
-  const fullName = readName(req.body.fullName, "fullName");
-  const email = readEmail(req.body.email);
+  const body = req.body ?? {};
+  rejectUnknownFields(
+    body,
+    ["userID", "fullName", "email", "password"],
+    "Only userID, fullName, email, and password can be provided."
+  );
+  const userID = readID(body.userID, "userID");
+  const fullName = readName(body.fullName, "fullName");
+  const email = readEmail(body.email);
+  const passwordHash = await bcrypt.hash(readPassword(body.password), 12);
   const [user] = await sql`
-    INSERT INTO Users (userid, fullname, email)
-    VALUES (${userID}, ${fullName}, ${email})
+    INSERT INTO Users (userid, fullname, email, passwordhash)
+    VALUES (${userID}, ${fullName}, ${email}, ${passwordHash})
     RETURNING ${userFields}
   `;
   return res.status(201).json(user);
@@ -35,6 +57,7 @@ export async function getUsers(req, res) {
 
 export async function getUser(req, res) {
   const userID = readID(req.params.userID, "userID");
+  requireOwnUserOrAdmin(req.user, userID);
   const [user] = await sql`
     SELECT ${userFields}
     FROM Users
@@ -48,6 +71,7 @@ export async function patchUser(req, res) {
   const fullName = req.body.fullName === undefined ? null : readName(req.body.fullName, "fullName");
   const email = req.body.email === undefined ? null : readEmail(req.body.email);
   const userID = readID(req.params.userID, "userID");
+  requireOwnUserOrAdmin(req.user, userID);
   const [user] = await sql`
     UPDATE Users
     SET fullname = COALESCE(${fullName}, fullname),

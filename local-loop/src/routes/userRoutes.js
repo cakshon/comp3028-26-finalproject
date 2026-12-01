@@ -6,14 +6,15 @@ import {
   postUser,
   removeUser
 } from "../controllers/userController.js";
+import authorise from "../middlewares/authentication.js";
 
 const router = express.Router();
 
 router.post("/register/user", postUser);
-router.get("/users", getUsers);
+router.get("/users", authorise(["admin"]), getUsers);
 router.route("/users/:userID")
-  .get(getUser)
-  .patch(patchUser)
-  .delete(removeUser);
+  .get(authorise(["user", "admin"]), getUser)
+  .patch(authorise(["user", "admin"]), patchUser)
+  .delete(authorise(["admin"]), removeUser);
 
 export default router;
