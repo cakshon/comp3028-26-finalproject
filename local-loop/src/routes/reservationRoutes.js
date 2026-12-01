@@ -8,8 +8,8 @@ router.post('/listings/:listingID/reserve', resCon.createReservation);
 // Get specific reservation
 router.get('/reservations/:id', resCon.getReservation);
 // Confirm reservation
-router.put('/reservations/:id/confirm', resCon.confirmReservation);
+router.patch('/reservations/:id/confirm', resCon.confirmReservation);
 // Close reservation (Mark as successful)
-router.put('/reservations/:id/close', resCon.closeReservation);
+router.patch('/reservations/:id/close', resCon.closeReservation);
 
 export default router;
