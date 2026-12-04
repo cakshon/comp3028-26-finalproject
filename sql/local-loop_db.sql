@@ -2,6 +2,7 @@ CREATE TABLE Organisation (
     organisationID int,
     organisationName varchar(50),
     contactEmail varchar(50),
+    passwordHash text NOT NULL,
     approvalStatus boolean DEFAULT false,
     CONSTRAINT pk PRIMARY KEY (organisationID)
 );
@@ -10,9 +11,10 @@ CREATE TABLE Users (
     userID int,
     fullName varchar(50),
     email varchar(50),
+    passwordHash text NOT NULL,
     isAdmin boolean DEFAULT false,
     createdAt date DEFAULT CURRENT_DATE,
-    CONSTRAINT pk PRIMARY KEY (userID)
+    CONSTRAINT user_pk PRIMARY KEY (userID)
 );
 
 CREATE TABLE FoodListing (
@@ -20,8 +22,8 @@ CREATE TABLE FoodListing (
     organisationID int,
     listingName varchar(50) NOT NULL,
     reservationStatus bit NOT NULL,
-    CONSTRAINT pk PRIMARY KEY (listingID),
-    CONSTRAINT fk FOREIGN KEY (organisationID) REFERENCES Organisation
+    CONSTRAINT foodListing_pk PRIMARY KEY (listingID),
+    CONSTRAINT fl_fk FOREIGN KEY (organisationID) REFERENCES Organisation(organisationID) ON DELETE RESTRICT
 );
 
 CREATE TABLE Reservation (
@@ -31,7 +33,7 @@ CREATE TABLE Reservation (
     rAddress varchar(50) NOT NULL,
     deliveryStatus varchar(50) NOT NULL,
     completedAt date,
-    CONSTRAINT pk PRIMARY KEY (reservationID),
-    CONSTRAINT fk1 FOREIGN KEY (userID) REFERENCES Users,
-    CONSTRAINT fk2 FOREIGN KEY (listingID) REFERENCES FoodListing
+    CONSTRAINT res_pk PRIMARY KEY (reservationID),
+    CONSTRAINT res_fk1 FOREIGN KEY (userID) REFERENCES Users ON DELETE RESTRICT,
+    CONSTRAINT res_fk2 FOREIGN KEY (listingID) REFERENCES FoodListing ON DELETE RESTRICT
 );

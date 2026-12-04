@@ -1,6 +1,6 @@
 import { describe, test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { validateRequiredString, checkIDExistence, checkListingAvailability } from "../middlewares/reservationValidation.js";
+import { validateRequiredString, checkIDExistence, checkListingAvailability } from "../../middlewares/reservationValidation.js";
 
 // Test String Inputs
 const mockField = "Required";
@@ -18,7 +18,7 @@ describe("Reservation Validation: String Fields", () => {
         assert.equal(str, validRequired);
     });
 
-    test("Accept convertable non-string input", () => {
+    test("Accept convertible non-string input", () => {
         const str = validateRequiredString(numName, mockField);
         // Accept string
         assert.equal(str, expectedNumName);

@@ -1,9 +1,21 @@
-import { describe, test, mock } from 'node:test';
+import { describe, test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import * as resCon from "../controllers/reservationController";
 
 const sampleID = mock.fn();
+const validateRequiredStr = mock.fn();
+const checkListing = mock.fn();
+const checkUser = mock.fn();
 const sql = mock.fn();
+
+mock.module("../../src/middlewares/reservationValidation.js", {
+    namedExports: {
+        validateRequiredString: validateRequiredStr,
+        checkIDExistence: checkListing,
+        checkListingAvailability: checkUser
+    }
+})
+
+const {createReservation, getReservation, confirmReservation, closeReservation } = await import("../../src/controllers/reservationController.js")
 
 function foodListingStub() {
     return {
@@ -20,13 +32,35 @@ function foodListingStub() {
 }
 
 describe('Reservation Creation', () => {
-    test('Reserves available listing', async () => {
+    beforeEach(() => {
+        // Reset all
+        sampleID.mock.resetCalls();
+        validateRequiredStr.mock.resetCalls();
+        checkListing.mock.resetCalls();
+        checkUser.mock.resetCalls();
+        sql.mock.resetCalls();
+    });
+
+    test('Reserves available listing', async() => {
         const data = foodListingStub();
         const availableListing = {
             ...data,
             reservationStatus: '0'
         };
-
+        const res = {
+            body: {
+                userID: "1",
+                listingID: "1",
+                nAddress: "123 Street"
+            }
+        }
+        const req = {
+            status: mock.fn(),
+            json: mock.fn()
+        }
+        sql.mock.mockImplementation(async() => [availableListing]);
+        await createReservation(res, req)
+        assert.deepEqual(res.status.mock.calls[0].arguments, 201);
     })
 
     test("Rejects unavailable listing", async() => {
@@ -39,7 +73,9 @@ describe('Reservation Creation', () => {
     });
 
     test("Rejects unknown listing", async() => {
-       
+       const unknownListing = {
+
+       }
 
     });
     

@@ -1,5 +1,5 @@
 import express from "express";
-import * as resCon from "../controllers/reservationController";
+import * as resCon from "../controllers/reservationController.js";
 
 const router = express.Router();
 
