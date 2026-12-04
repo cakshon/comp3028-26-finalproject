@@ -1,7 +1,6 @@
 import { describe, test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-const sampleID = mock.fn();
 const validateRequiredStr = mock.fn();
 const checkListing = mock.fn();
 const checkUser = mock.fn();
@@ -28,8 +27,17 @@ function foodListingStub() {
         storageRequirements: 'Room temperature',
         allergenInformation: 'Contains gluten',
         collectionDeadline: new Date(Date.now() + 86400000).toISOString()
-    }
-}
+    };
+};
+
+function reservationStub() {
+    return {
+        reservationID: 1,
+        userID: 1,
+        listingID: 1,
+        rAddress: "123 Street"
+    };
+};
 
 describe('Reservation Creation', () => {
     beforeEach(() => {
@@ -47,20 +55,28 @@ describe('Reservation Creation', () => {
             ...data,
             reservationStatus: '0'
         };
+        const reservedListing = {
+            ...data,
+            reservationStatus: '1'
+        };
+
+        // Mock res and req
         const res = {
             body: {
                 userID: "1",
                 listingID: "1",
                 nAddress: "123 Street"
             }
-        }
+        };
         const req = {
             status: mock.fn(),
             json: mock.fn()
-        }
+        };
+
         sql.mock.mockImplementation(async() => [availableListing]);
         await createReservation(res, req)
         assert.deepEqual(res.status.mock.calls[0].arguments, 201);
+        assert.deepEqual(res.json.mock.calls[0], { reservedListing })
     })
 
     test("Rejects unavailable listing", async() => {
@@ -70,19 +86,69 @@ describe('Reservation Creation', () => {
             reservationStatus: '1'
         };
 
+        // Mock res and req
+        const res = {
+            body: {
+                userID: "1",
+                listingID: "1",
+                nAddress: "123 Street"
+            }
+        };
+        const req = {
+            status: mock.fn(),
+            json: mock.fn()
+        };
+
+        sql.mock.mockImplementation(async() => [unavailableListing]);
+        await createReservation(res, req)
+        assert.deepEqual(res.status.mock.calls[0].arguments, 409);
+        
     });
 
     test("Rejects unknown listing", async() => {
-       const unknownListing = {
+        // Mock res and req
+        const res = {
+            body: {
+                userID: "1",
+                listingID: "9999999",
+                nAddress: "123 Street"
+            }
+        }
+        const req = {
+            status: mock.fn(),
+            json: mock.fn()
+        }
 
-       }
-
+        sql.mock.mockImplementation(async() => []);
+        await createReservation(res, req);
+        assert.deepEqual(res.status.mock.calls[0].arguments, 500);
     });
     
 });
 
 describe("Reservation Retrieval", () => {
     test("Retrieves existing reservation", async() => {
+        const data = reservationStub();
+        const existingReservation = {
+            ...data,
+            deliveryStatus: "Reserved",
+            completedAt: null
+        };
+
+        const res = {
+            params: {
+                reservationID: 1
+            }
+        };
+        const req = {
+            status: mock.fn(),
+            json: mock.fn()
+        };
+
+        sql.mock.mockImplementation(async() => [existingReservation]);
+        await getReservation(res, req);
+        assert.deepEqual(res.status.mock.calls[0].arguments, 200);
+        assert.deepEqual()
 
     });
 
@@ -95,10 +161,18 @@ describe("Reservation Confirmation", () => {
     test("Complete on-going reservation", async() => {
 
     });
+
+    test("Reject request to confirm completed reservation", async() => {
+
+    });
 })
 
 describe("Reservation Closure", () => {
     test("Close completed reservation", async() => {
+
+    });
+
+    test("Reject request to close reserved reservation", async() => {
 
     });
 })
