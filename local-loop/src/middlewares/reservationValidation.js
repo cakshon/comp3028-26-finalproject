@@ -15,7 +15,7 @@ function validateStringLength(value, field) {
 
 // Check for required string field
 export function validateRequiredString(value, field) {
-    const str = validateStringLength(value);
+    const str = validateStringLength(value, field);
     if (str == "" || !str.trim().length){
         throw new Error(`${field} is required.`);
     }
@@ -36,9 +36,11 @@ export async function checkIDExistence(value, field) {
     const id = validateID(value);
     let table = "";
     if (field == "userID") {
-        table = "Users"
+        table = "Users";
+    } else if (field == "listingID") {
+        table = "FoodListing";
     } else {
-        table = "FoodListing"
+        throw new Error ("Invalid field.");
     }
 
     const record = await sql`
@@ -53,7 +55,7 @@ export async function checkIDExistence(value, field) {
 
 // Check if listingID is available
 export async function checkListingAvailability(value, field) {
-    const id = checkIDExistence(value);
+    const id = checkIDExistence(value, field);
 
     const record = await sql`
         SELECT * FROM FoodListing
