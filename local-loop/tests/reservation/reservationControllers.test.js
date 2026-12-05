@@ -261,7 +261,7 @@ describe("Reservation Confirmation", () => {
 describe("Reservation Closure", () => {
     test("Complete fulfilled reservation", async() => {
         const data = reservationStub();
-        const currentDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+        const currentDate = new Date();
 
         const completed = {
             ...data,
