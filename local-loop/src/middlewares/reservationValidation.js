@@ -1,5 +1,3 @@
-// TODO: Import getUser and getListing from code for validation
-// import { getUser } from "../controllers/userController"
 import sql from "../models/db.js"
 
 const charaLimit = 50;
@@ -39,6 +37,8 @@ export async function checkIDExistence(value, field) {
         table = "Users";
     } else if (field == "listingID") {
         table = "FoodListing";
+    } else if (field == "reservationID") {
+        table = "Reservation";
     } else {
         throw new Error ("Invalid field.");
     }
@@ -51,6 +51,8 @@ export async function checkIDExistence(value, field) {
     if (record.length < 1){
         throw new Error(`${field} ${value} does not exist.`);
     }
+
+    return id;
 }
 
 // Check if listingID is available
@@ -65,4 +67,6 @@ export async function checkListingAvailability(value, field) {
     if (record.length < 1){
         throw new Error(`${field} ${value} is unavailable.`);
     }
+
+    return id;
 }

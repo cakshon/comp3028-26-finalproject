@@ -54,7 +54,7 @@ export async function getReservation(req, res) {
 }
 
 // Confirm reservation by updating status to "Confirmed"
-export async function confirmReservation(res, req) {
+export async function confirmReservation(req, res) {
     const resID = checkIDExistence(req.params.id, "reservationID")
 
     try {
@@ -80,7 +80,7 @@ export async function confirmReservation(res, req) {
 }
 
 // Close reservation by updating status to "Complete"
-export async function closeReservation(res, req) {
+export async function closeReservation(req, res) {
     const resID = checkIDExistence(req.params.id, "reservationID")
     const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
 
