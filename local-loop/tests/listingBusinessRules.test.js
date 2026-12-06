@@ -1,6 +1,37 @@
 import { describe, test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
+import jwt from 'jsonwebtoken';
+
+process.env.JWT_SECRET = 'test-only-secret-that-is-at-least-32-characters';
+
+function organisationCookie(organisationID = 1) {
+    const token = jwt.sign(
+        { organisationID, role: 'organisation' },
+        process.env.JWT_SECRET,
+        {
+            algorithm: 'HS256',
+            issuer: 'local-loop',
+            audience: 'local-loop-api',
+            expiresIn: '3m'
+        }
+    );
+    return `token=${token}`;
+}
+
+function mockDatabaseResults(sql, ...results) {
+    let resultIndex = 0;
+    sql.mock.mockImplementation(async () => {
+        if (resultIndex >= results.length) {
+            throw new Error('Unexpected database call');
+        }
+        const result = results[resultIndex++];
+        if (result instanceof Error || (result && !Array.isArray(result) && result.code)) {
+            throw result;
+        }
+        return result;
+    });
+}
 
 // Mock PostgreSQL database
 const sql = mock.fn();
@@ -24,9 +55,11 @@ describe('Food listing business rules', () => {
             reservationStatus: '0'
         };
 
-        sql.mock.mockImplementation(async () => [listing]);
+        mockDatabaseResults(sql, [listing]);
 
-        const response = await request(app).patch('/api/listings/1').send({ listingName: 'Updated Bread' });
+        const response = await request(app).patch('/api/listings/1')
+            .set('Cookie', organisationCookie())
+            .send({ listingName: 'Updated Bread' });
 
         assert.equal(response.status, 200);
         assert.deepEqual(response.body, { listing });
@@ -35,29 +68,34 @@ describe('Food listing business rules', () => {
         const query = sql.mock.calls[0].arguments[0].join(' ');
 
         assert.ok(query.includes("reservationstatus = B'0'"));
+        assert.ok(query.includes('approvalstatus = TRUE'));
     });
 
     test('should reject updating a reserved listing', async () => {
         const results = [
             [],
-            [{ listingid: 1 }]
+            [{ listingid: 1, organisationID: 1 }],
+            [{ approvalStatus: true }]
         ];
 
-        sql.mock.mockImplementation(async () => results.shift());
+        mockDatabaseResults(sql, ...results);
 
-        const response = await request(app).patch('/api/listings/1').send({ quantity: 15 });
+        const response = await request(app).patch('/api/listings/1')
+            .set('Cookie', organisationCookie())
+            .send({ quantity: 15 });
 
         assert.equal(response.status, 409);
 
         assert.equal(response.body.message, 'Reserved listings cannot be updated.');
 
-        assert.equal(sql.mock.callCount(), 2);
+        assert.equal(sql.mock.callCount(), 3);
     });
 
     test('should allow deleting an unreserved listing', async () => {
-        sql.mock.mockImplementation(async () => [{ listingid: 1 }]);
+        mockDatabaseResults(sql, [{ listingid: 1 }]);
 
-        const response = await request(app).delete('/api/listings/1');
+        const response = await request(app).delete('/api/listings/1')
+            .set('Cookie', organisationCookie());
 
         assert.equal(response.status, 200);
 
@@ -68,23 +106,70 @@ describe('Food listing business rules', () => {
         const query = sql.mock.calls[0].arguments[0].join(' ');
 
         assert.ok(query.includes("reservationstatus = B'0'"));
+        assert.ok(query.includes('approvalstatus = TRUE'));
     });
 
     test('should reject deleting a reserved listing', async () => {
         const results = [
             [],
-            [{ listingid: 1 }]
+            [{ listingid: 1, organisationID: 1 }],
+            [{ approvalStatus: true }]
         ];
 
-        sql.mock.mockImplementation(async () => results.shift());
+        mockDatabaseResults(sql, ...results);
 
-        const response = await request(app).delete('/api/listings/1');
+        const response = await request(app).delete('/api/listings/1')
+            .set('Cookie', organisationCookie());
 
         assert.equal(response.status, 409);
 
         assert.equal(response.body.message, 'Reserved listings cannot be deleted.');
 
-        assert.equal(sql.mock.callCount(), 2);
+        assert.equal(sql.mock.callCount(), 3);
+    });
+
+    test('should block all listing writes from an unapproved organisation', async () => {
+        mockDatabaseResults(
+            sql,
+            [],
+            [{ approvalStatus: false }],
+            [],
+            [{ listingid: 1, organisationID: 1 }],
+            [{ approvalStatus: false }],
+            [],
+            [{ listingid: 1, organisationID: 1 }],
+            [{ approvalStatus: false }]
+        );
+
+        const cookie = organisationCookie();
+        const listing = {
+            listingName: 'Fresh Bread',
+            organisationID: 1,
+            category: 'Bakery',
+            quantity: 20,
+            collectionLocation: 'Surabaya',
+            storageRequirements: 'Room temperature',
+            allergenInformation: 'Contains gluten',
+            collectionDeadline: new Date(Date.now() + 86400000).toISOString()
+        };
+
+        const createResponse = await request(app)
+            .post('/api/listings')
+            .set('Cookie', cookie)
+            .send(listing);
+        const updateResponse = await request(app)
+            .patch('/api/listings/1')
+            .set('Cookie', cookie)
+            .send({ quantity: 15 });
+        const deleteResponse = await request(app)
+            .delete('/api/listings/1')
+            .set('Cookie', cookie);
+
+        for (const response of [createResponse, updateResponse, deleteResponse]) {
+            assert.equal(response.status, 403);
+            assert.equal(response.body.error, 'Organisation approval is required to manage listings.');
+        }
+        assert.equal(sql.mock.callCount(), 8);
     });
 
     test('should allow setting a new future collection deadline', async () => {
@@ -96,9 +181,11 @@ describe('Food listing business rules', () => {
             reservationStatus: '0'
         };
 
-        sql.mock.mockImplementation(async () => [listing]);
+        mockDatabaseResults(sql, [listing]);
 
-        const response = await request(app).patch('/api/listings/1').send({ collectionDeadline });
+        const response = await request(app).patch('/api/listings/1')
+            .set('Cookie', organisationCookie())
+            .send({ collectionDeadline });
 
         assert.equal(response.status, 200);
         assert.deepEqual(response.body, { listing });
