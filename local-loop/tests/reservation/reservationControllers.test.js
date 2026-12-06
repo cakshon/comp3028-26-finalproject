@@ -20,7 +20,7 @@ mock.module("../../src/middlewares/reservationValidation.js", {
     }
 });
 
-const {createReservation, getReservation, confirmReservation, closeReservation } = await import("../../src/controllers/reservationController.js")
+const {createReservation, getReservation, confirmReservation, closeReservation, deleteReservation } = await import("../../src/controllers/reservationController.js")
 
 function foodListingStub() {
     return {
@@ -45,6 +45,12 @@ function reservationStub() {
     };
 };
 
+// Mocked response object
+const res = {
+    status: mock.fn(() => res),
+    json: mock.fn()
+};
+
 describe('Reservation Creation', () => {
     beforeEach(() => {
         // Reset all
@@ -65,17 +71,13 @@ describe('Reservation Creation', () => {
             reservationStatus: '1'
         };
 
-        // Mock res and req
+        // Mock req
         const req = {
             body: {
                 userID: "1",
                 listingID: "1",
                 nAddress: "123 Street"
             }
-        };
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
         };
 
         validateRequiredStr.mock.mockImplementation(() => "123 Street");
@@ -105,17 +107,12 @@ describe('Reservation Creation', () => {
             reservationStatus: '1'
         };
 
-        // Mock res and req
         const req = {
             body: {
                 userID: "1",
                 listingID: "1",
                 nAddress: "123 Street"
             }
-        };
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
         };
 
         validateRequiredStr.mock.mockImplementation(() => "123 Street");
@@ -150,10 +147,6 @@ describe("Reservation Retrieval", () => {
                 id: 1
             }
         };
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
-        };
 
         checkIDExist.mock.mockImplementation(async () => 1);
         sql.mock.mockImplementation(async () => [existingReservation]);
@@ -176,10 +169,6 @@ describe("Reservation Retrieval", () => {
             params: {
                 id: 999999
             }
-        };
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
         };
 
         checkIDExist.mock.mockImplementation(async () => { throw new Error('Reservation 999999 does not exist.')});
@@ -216,11 +205,6 @@ describe("Reservation Confirmation", () => {
             }
         }
 
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
-        }
-
         checkIDExist.mock.mockImplementation(async () => 1);
         sql.mock.mockImplementationOnce(async () => [existingReservation]);
         sql.mock.mockImplementationOnce(async () => [completed])
@@ -230,7 +214,7 @@ describe("Reservation Confirmation", () => {
         assert.equal(checkIDExist.mock.callCount(), 1);
         // Two calls: 1 for checking status and 1 for updating
         assert.equal(sql.mock.callCount(), 2);
-        assert.deepEqual(res.status.mock.calls[0].arguments[0], 201);
+        assert.deepEqual(res.status.mock.calls[0].arguments[0], 200);
         assert.deepEqual(res.json.mock.calls[0].arguments[0], [completed]);
     });
 
@@ -239,11 +223,6 @@ describe("Reservation Confirmation", () => {
             params: {
                 id: 1
             }
-        };
-
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
         };
 
         checkIDExist.mock.mockImplementation(async () => 1);
@@ -281,21 +260,16 @@ describe("Reservation Closure", () => {
             }
         };
 
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
-        };
-
         checkIDExist.mock.mockImplementation(async () => 1);
         sql.mock.mockImplementationOnce(async () => [completed]);
         sql.mock.mockImplementationOnce(async () => [closed])
 
-        await confirmReservation(req, res);
+        await closeReservation(req, res);
 
         assert.equal(checkIDExist.mock.callCount(), 1);
         // Two calls: 1 for checking status and 1 for updating
         assert.equal(sql.mock.callCount(), 2);
-        assert.deepEqual(res.status.mock.calls[0].arguments[0], 201);
+        assert.deepEqual(res.status.mock.calls[0].arguments[0], 200);
         assert.deepEqual(res.json.mock.calls[0].arguments[0], [closed]);
 
     });
@@ -307,19 +281,78 @@ describe("Reservation Closure", () => {
             }
         };
 
-        const res = {
-            status: mock.fn(),
-            json: mock.fn()
-        };
-
         checkIDExist.mock.mockImplementation(async () => 1);
         sql.mock.mockImplementationOnce(async () => []);
 
-        await confirmReservation(req, res);
+        await closeReservation(req, res);
 
         assert.equal(checkIDExist.mock.callCount(), 1);
         assert.equal(sql.mock.callCount(), 1);
         assert.deepEqual(res.status.mock.calls[0].arguments[0], 409);
         assert.deepEqual(res.json.mock.calls[0].arguments[0], {error: "Could not complete reservation."});
+    });
+});
+
+describe("Reservation deletion", () => {
+    const data = reservationStub();
+    const currentDate = new Date();
+
+    test("Delete reserved reservation", async () => {
+        const mockListingID = {
+            listingID: 1
+        };
+
+        const req = {
+            params: {
+                id: 1
+            }
+        };
+
+        checkIDExist.mock.mockImplementation(async () => 1);
+        sql.mock.mockImplementationOnce(async () => [mockListingID]);
+        sql.mock.mockImplementation(async () => []);
+
+        await deleteReservation(req, res);
+
+        assert.equal(checkIDExist.mock.callCount(), 1);
+        assert.equal(sql.mock.callCount(), 2);
+        assert.deepEqual(res.status.mock.calls[0].arguments[0], 200);
+        assert.deepEqual(res.json.mock.calls[0].arguments[0], { message: 'Reservation deleted successfully.'});
+    });
+
+    test("Reject deletion of confirmed reservation", async () => {
+        const req = {
+            params: {
+                id: 1
+            }
+        };
+
+        checkIDExist.mock.mockImplementation(async () => 1);
+        sql.mock.mockImplementationOnce(async () => []);
+
+        await deleteReservation(req, res);
+
+        assert.equal(checkIDExist.mock.callCount(), 1);
+        assert.equal(sql.mock.callCount(), 1);
+        assert.deepEqual(res.status.mock.calls[0].arguments[0], 409);
+        assert.deepEqual(res.json.mock.calls[0].arguments[0], {message: "A confirmed/completed reservation cannot be deleted."});
+    });
+
+    test("Reject deletion of completed reservation", async () => {
+        const req = {
+            params: {
+                id: 1
+            }
+        };
+
+        checkIDExist.mock.mockImplementation(async () => 1);
+        sql.mock.mockImplementationOnce(async () => []);
+
+        await deleteReservation(req, res);
+
+        assert.equal(checkIDExist.mock.callCount(), 1);
+        assert.equal(sql.mock.callCount(), 1);
+        assert.deepEqual(res.status.mock.calls[0].arguments[0], 409);
+        assert.deepEqual(res.json.mock.calls[0].arguments[0], {message: "A confirmed/completed reservation cannot be deleted."});
     });
 });

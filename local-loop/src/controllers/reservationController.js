@@ -25,6 +25,7 @@ export async function createReservation(req, res) {
         const nRes = await sql`
         INSERT INTO Reservation (userID, listingID, rAddress, deliveryStatus, completedAt)
         VALUES (${userID}, ${listingID}, ${nAddress}, 'Reserved', NULL)
+        RETURNING *
         `;
         return res.status(201).json(nRes[0]);
     } catch (e) {
@@ -71,8 +72,9 @@ export async function confirmReservation(req, res) {
         UPDATE Reservation 
         SET deliveryStatus = "Confirmed" 
         WHERE reservationID = ${resID}
+        RETURNING *
         `;
-        return res.status(201).json(confirmed[0]);
+        return res.status(200).json(confirmed[0]);
     } catch (e) {
         console.error('Error when confirming reservation: ', e);
         return res.status(500).json({error: 'Could not confirm reservation'});
@@ -82,7 +84,7 @@ export async function confirmReservation(req, res) {
 // Close reservation by updating status to "Complete"
 export async function closeReservation(req, res) {
     const resID = checkIDExistence(req.params.id, "reservationID")
-    const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const date = new Date()
 
     try {
         const [checkStatus] = await sql`
@@ -98,10 +100,39 @@ export async function closeReservation(req, res) {
         UPDATE Reservation 
         SET deliveryStatus = 'Complete', completedAt = ${date} 
         WHERE reservationID = ${resID}
+        RETURNING *
         `;
-        return res.status(201).json(closed[0]);
+        return res.status(200).json(closed[0]);
     } catch (e){
         console.error('Error when closing reservation: ', e);
         return res.status(500).json({error: 'Could not close reservation'});
+    }
+}
+
+// Delete (Cancel) reservation record (only if record's delivery status = "Reserved")
+export async function deleteReservation(req, res) {
+    const resID = checkIDExistence(req.params.id, "reservationID")
+
+    try {
+        const deleted = await sql`
+        DELETE FROM reservation
+        WHERE reservationID = ${resID} AND deliveryStatus = "Reserved"
+        RETURNING listingID`
+        if (deleted.length === 0){
+            return res.status(409).json({message: "A confirmed/completed reservation cannot be deleted."})
+        }
+
+        const listingID = Number(deleted.rows[0].listingID);
+
+        const updateListing = await sql`
+        UPDATE FoodListing SET reservationStatus =
+        (CASE WHEN reservarvationStatus = '1' THEN '0' END)
+        WHERE listingID = ${listingID}
+        `;
+
+        return res.status(200).json({ message: 'Reservation deleted successfully.'});
+    } catch (e) {
+        console.error('Error when deleting reservation: ', e);
+        return res.status(500).json({error: 'Could not delete reservation'});
     }
 }

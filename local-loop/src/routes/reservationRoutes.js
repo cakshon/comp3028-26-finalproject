@@ -11,5 +11,7 @@ router.get('/reservations/:id', resCon.getReservation);
 router.patch('/reservations/:id/confirm', resCon.confirmReservation);
 // Close reservation (Mark as successful)
 router.patch('/reservations/:id/close', resCon.closeReservation);
+// Delete reservation
+router.delete('reservations/:id', resCon.deleteReservation);
 
 export default router;

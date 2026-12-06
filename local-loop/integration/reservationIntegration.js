@@ -108,7 +108,8 @@ describe("Reservation CRUD Testing", async t => {
     test("Create reservation record", async () => {
         const created = await apiRequest("POST", `/api/listings/${listingID}/reserve`, reservationData);
         assert.equal(created.status, 201, JSON.stringify(created.body));
-        
+        reservationID = created.body.reservationID;
+        assert.ok(Number.isInteger(listingID));
     });
 
     test("Retrieve reservation record", async () => {
@@ -123,13 +124,73 @@ describe("Reservation CRUD Testing", async t => {
         // From path
         const retrievedReservation = await apiRequest('GET', `api/reservations/${reservationID}`);
         assert.equal(retrievedReservation.status, 200);
+        assert.equal(retrievedReservation.body.reservationID, reservationID);
     });
 
-    test("Update reservation record", async () => {
-        
+    test("Update reservation record (Confirmed)", async () => {
+        const confirmed = await apiRequest('PATCH', `api/reservations/${reservationID}/confirm`);
+        assert.equal(confirmed.status, 200, JSON.stringify(updated.body));
+        assert.equal(confirmed.body.deliveryStatus, "Confirmed");
+        const confirmedReservation = getReservation(reservationID);
+        assert.equal(confirmedReservation.deliveryStatus, "Confirmed");
+    });
+
+    test("Update reservation record (Complete)", async () => {
+        const completed = await apiRequest('PATCH', `api/reservations/${reservationID}/close`);
+        assert.equal(completed.status, 200, JSON.stringify(updated.body));
+        assert.equal(completed.body.deliveryStatus, "Complete");
+        const completedReservation = getReservation(reservationID);
+        assert.equal(completedReservation.deliveryStatus, "Complete");
     });
 
     test("Delete reservation record", async () => {
-        
+        // New reserved
+        const created = await apiRequest("POST", `/api/listings/${listingID}/reserve`, reservationData);
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const nReservationID = created.body.reservationID;
+        assert.ok(Number.isInteger(listingID));
+
+        const deleted = await apiRequest('DELETE', `api/reservations/${nReservationID}`);
+        assert.equal(deleted.status, 200, JSON.stringify(deleted.body));
+        assert.equal(getReservation(nReservationID), null);
+        const noMatch = await apiRequest('GET', `api/reservations/${nReservationID}`);
+        assert.equal(noMatch.status, 404);
     });
 });
+
+test("Block deletion of confirmed/completed reservation", async t => {
+    const organisationID = createTestOrganisation(t);
+    const listingID = createTestListing(t, organisationID);
+    const userID = createTestUser(t);
+    const reservationData = createReservationData(listingID, userID);
+
+    // Create reservation
+    const created = await apiRequest("POST", `/api/listings/${listingID}/reserve`, reservationData);
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const reservationID = created.body.reservationID;
+    assert.ok(Number.isInteger(listingID));
+
+    // Confirm reservation
+    const confirmed = await apiRequest('PATCH', `api/reservations/${reservationID}/confirm`);
+    assert.equal(confirmed.status, 200, JSON.stringify(updated.body));
+    assert.equal(confirmed.body.deliveryStatus, "Confirmed");
+    const confirmedReservation = getReservation(reservationID);
+    assert.equal(confirmedReservation.deliveryStatus, "Confirmed");
+
+    // Try delete confirmed
+    const deleteConfirmed = await apiRequest('DELETE', `api/reservations/${reservationID}`);
+    assert.equal(deleteConfirmed.status, 409);
+    assert.equal(deleteConfirmed.body.message, "A confirmed/completed reservation cannot be deleted.");
+
+    // Complete reservation
+    const completed = await apiRequest('PATCH', `api/reservations/${reservationID}/close`);
+    assert.equal(completed.status, 200, JSON.stringify(updated.body));
+    assert.equal(completed.body.deliveryStatus, "Complete");
+    const completedReservation = getReservation(reservationID);
+    assert.equal(completedReservation.deliveryStatus, "Complete");
+
+    // Try delete confirmed
+    const deleteCompleted = await apiRequest('DELETE', `api/reservations/${reservationID}`);
+    assert.equal(deleteCompleted.status, 409);
+    assert.equal(deleteCompleted.body.message, "A confirmed/completed reservation cannot be deleted.");
+})
