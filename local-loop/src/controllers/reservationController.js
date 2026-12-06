@@ -70,7 +70,7 @@ export async function confirmReservation(req, res) {
 
         const confirmed = await sql`
         UPDATE Reservation 
-        SET deliveryStatus = "Confirmed" 
+        SET deliveryStatus = 'Confirmed' 
         WHERE reservationID = ${resID}
         RETURNING *
         `;
@@ -116,7 +116,7 @@ export async function deleteReservation(req, res) {
     try {
         const deleted = await sql`
         DELETE FROM reservation
-        WHERE reservationID = ${resID} AND deliveryStatus = "Reserved"
+        WHERE reservationID = ${resID} AND deliveryStatus = 'Reserved'
         RETURNING listingID`
         if (deleted.length === 0){
             return res.status(409).json({message: "A confirmed/completed reservation cannot be deleted."})

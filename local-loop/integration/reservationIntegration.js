@@ -129,7 +129,7 @@ describe("Reservation CRUD Testing", async t => {
 
     test("Update reservation record (Confirmed)", async () => {
         const confirmed = await apiRequest('PATCH', `api/reservations/${reservationID}/confirm`);
-        assert.equal(confirmed.status, 200, JSON.stringify(updated.body));
+        assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
         assert.equal(confirmed.body.deliveryStatus, "Confirmed");
         const confirmedReservation = getReservation(reservationID);
         assert.equal(confirmedReservation.deliveryStatus, "Confirmed");
@@ -137,7 +137,7 @@ describe("Reservation CRUD Testing", async t => {
 
     test("Update reservation record (Complete)", async () => {
         const completed = await apiRequest('PATCH', `api/reservations/${reservationID}/close`);
-        assert.equal(completed.status, 200, JSON.stringify(updated.body));
+        assert.equal(completed.status, 200, JSON.stringify(completed.body));
         assert.equal(completed.body.deliveryStatus, "Complete");
         const completedReservation = getReservation(reservationID);
         assert.equal(completedReservation.deliveryStatus, "Complete");
@@ -172,7 +172,7 @@ test("Block deletion of confirmed/completed reservation", async t => {
 
     // Confirm reservation
     const confirmed = await apiRequest('PATCH', `api/reservations/${reservationID}/confirm`);
-    assert.equal(confirmed.status, 200, JSON.stringify(updated.body));
+    assert.equal(confirmed.status, 200, JSON.stringify(confirmed.body));
     assert.equal(confirmed.body.deliveryStatus, "Confirmed");
     const confirmedReservation = getReservation(reservationID);
     assert.equal(confirmedReservation.deliveryStatus, "Confirmed");
@@ -184,7 +184,7 @@ test("Block deletion of confirmed/completed reservation", async t => {
 
     // Complete reservation
     const completed = await apiRequest('PATCH', `api/reservations/${reservationID}/close`);
-    assert.equal(completed.status, 200, JSON.stringify(updated.body));
+    assert.equal(completed.status, 200, JSON.stringify(completed.body));
     assert.equal(completed.body.deliveryStatus, "Complete");
     const completedReservation = getReservation(reservationID);
     assert.equal(completedReservation.deliveryStatus, "Complete");
