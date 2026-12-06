@@ -85,8 +85,8 @@ function createReservationData(listingID, userID){
         userID,
         listingID,
         rAddress: "123 Street",
-        deliveryStatus: false,
-        completedAt
+        deliveryStatus: "Reserved",
+        completedAt: null
     }
 }
 

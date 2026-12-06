@@ -126,7 +126,7 @@ export async function deleteReservation(req, res) {
 
         const updateListing = await sql`
         UPDATE FoodListing SET reservationStatus =
-        (CASE WHEN reservarvationStatus = '1' THEN '0' END)
+        (CASE WHEN reservationStatus = '1' THEN '0' END)
         WHERE listingID = ${listingID}
         `;
 
