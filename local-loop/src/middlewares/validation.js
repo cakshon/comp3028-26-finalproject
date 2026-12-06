@@ -31,12 +31,13 @@ export function readEmail(value, field = "email") {
 }
 
 export function readPassword(value) {
-  if (
-    typeof value !== "string"
-    || value.length < 8
-    || Buffer.byteLength(value, "utf8") > 72
-  ) {
-    const error = new Error("password must be at least 8 characters and no more than 72 bytes.");
+  if (typeof value !== "string" || value.length < 8) {
+    const error = new Error("Password must be at least 8 characters long.");
+    error.status = 400;
+    throw error;
+  }
+  if (Buffer.byteLength(value, "utf8") > 72) {
+    const error = new Error("Password is too long.");
     error.status = 400;
     throw error;
   }
