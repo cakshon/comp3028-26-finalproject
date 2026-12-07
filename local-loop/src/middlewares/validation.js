@@ -30,6 +30,20 @@ export function readEmail(value, field = "email") {
   return email;
 }
 
+export function readPassword(value) {
+  if (typeof value !== "string" || value.length < 8) {
+    const error = new Error("Password must be at least 8 characters long.");
+    error.status = 400;
+    throw error;
+  }
+  if (Buffer.byteLength(value, "utf8") > 72) {
+    const error = new Error("Password is too long.");
+    error.status = 400;
+    throw error;
+  }
+  return value;
+}
+
 export function readID(value, field) {
   const id = Number(value);
   if (!Number.isInteger(id) || id < 1) {
