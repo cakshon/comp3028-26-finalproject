@@ -1,15 +1,17 @@
 import express from "express";
-import * as resCon from "../controllers/reservationController";
+import * as resCon from "../controllers/reservationController.js";
 
 const router = express.Router();
 
 // Create new reservation
-router.post('/api/listings/:listingID/reserve', resCon.createReservation);
+router.post('/listings/:listingID/reserve', resCon.createReservation);
 // Get specific reservation
-router.get('/api/reservations/:id', resCon.getReservation);
+router.get('/reservations/:id', resCon.getReservation);
 // Confirm reservation
-router.put('/api/reservations/:id/confirm', resCon.confirmReservation);
+router.patch('/reservations/:id/confirm', resCon.confirmReservation);
 // Close reservation (Mark as successful)
-router.put('/api/reservations/:id/close', resCon.closeReservation);
+router.patch('/reservations/:id/close', resCon.closeReservation);
+// Delete reservation
+router.delete('/reservations/:id', resCon.deleteReservation);
 
 export default router;
