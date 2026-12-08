@@ -6,7 +6,7 @@ const charaLimit = 50;
 function validateStringLength(value, field) {
     const str = String(value);
     if (str.length > charaLimit){
-        throw new Error(`${field} must be under 50 characters.`)
+        throw new Error(`${sql(field)} must be under 50 characters.`)
     }
     return str;
 }
@@ -15,7 +15,7 @@ function validateStringLength(value, field) {
 export function validateRequiredString(value, field) {
     const str = validateStringLength(value, field);
     if (str == "" || !str.trim().length){
-        throw new Error(`${field} is required.`);
+        throw new Error(`${sql(field)} is required.`);
     }
     return str
 }
@@ -24,7 +24,7 @@ export function validateRequiredString(value, field) {
 function validateID(value, field) {
     const id = Number(value);
     if (!Number.isSafeInteger(id) || id < 1){
-        throw new Error(`${field} must be a positive integer.`);
+        throw new Error(`${sql(field)} must be a positive integer.`);
     }
     return id;
 }
@@ -44,12 +44,12 @@ export async function checkIDExistence(value, field) {
     }
 
     const record = await sql`
-        SELECT * FROM ${table}
-        WHERE ${field} = ${id}
+        SELECT * FROM ${sql(table)}
+        WHERE ${sql(field)} = ${id}
     `;
 
     if (record.length < 1){
-        throw new Error(`${field} ${value} does not exist.`);
+        throw new Error(`${sql(field)} ${value} does not exist.`);
     }
 
     return id;
@@ -61,11 +61,11 @@ export async function checkListingAvailability(value, field) {
 
     const record = await sql`
         SELECT * FROM FoodListing
-        WHERE ${field} = ${id} AND reservationStatus = 0
+        WHERE ${sql(field)} = ${id} AND reservationStatus = 0
     `;
 
     if (record.length < 1){
-        throw new Error(`${field} ${value} is unavailable.`);
+        throw new Error(`${sql(field)} ${value} is unavailable.`);
     }
 
     return id;
