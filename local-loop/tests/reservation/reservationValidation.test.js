@@ -1,6 +1,6 @@
 import { describe, test, mock } from "node:test";
 import assert from "node:assert/strict";
-import { validateRequiredString, checkIDExistence, checkListingAvailability } from "../../middlewares/reservationValidation.js";
+import { validateRequiredString, checkIDExistence, checkListingAvailability } from "../../src/middlewares/reservationValidation.js";
 
 // Test String Inputs
 const mockField = "Required";
