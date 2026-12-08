@@ -19,7 +19,7 @@ export async function createReservation(req, res) {
         
         const [updateListing] = await sql`
         UPDATE FoodListing SET reservationStatus =
-        (CASE WHEN reservarvationStatus = '0' THEN '1' END)
+        (CASE WHEN reservationStatus = '0' THEN '1' END)
         WHERE listingID = ${listingID}
         `;
 
