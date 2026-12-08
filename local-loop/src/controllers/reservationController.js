@@ -1,11 +1,12 @@
 import sql from "../models/db.js"
 import { validateRequiredString, checkIDExistence, checkListingAvailability } from "../middlewares/reservationValidation.js";
+import { readID } from "../middlewares/validation.js";
 
 // Add new reservation record
 export async function createReservation(req, res) {
     const nAddress = validateRequiredString(req.body.address, "address");
     const listingID = await checkListingAvailability(req.body.listingID, "listingID");
-    const userID = await checkIDExistence(req.body.userID, "userID");
+    const userID = req.user.userID;
 
     try {
         const [checkAvailability] = await sql`
@@ -36,13 +37,16 @@ export async function createReservation(req, res) {
 
 // Get existing reservation record
 export async function getReservation(req, res) {
-    const resID = checkIDExistence(req.params.id, "reservationID")
+    const resID = readID(req.params.id, "reservationID");
 
     try {
         const result = await sql`
-        SELECT reservationID, userID, listingID, rAddress, deliveryStatus, completedAt
-        FROM Reservation
-        WHERE reservationID = ${resID}
+        SELECT r.reservationID, r.userID, r.listingID, r.rAddress, r.deliveryStatus, r.completedAt
+        FROM Reservation AS r
+        JOIN FoodListing AS f ON f.listingID = r.listingID
+        WHERE r.reservationID = ${resID}
+        AND (r.userID = ${req.user.userID ?? null}
+            OR f.organisationID = ${req.user.organisationID ?? null})
         `;
         if (result.length === 0) {
             return res.status(404).json({error: 'Reservation not found'});
@@ -56,22 +60,32 @@ export async function getReservation(req, res) {
 
 // Confirm reservation by updating status to "Confirmed"
 export async function confirmReservation(req, res) {
-    const resID = checkIDExistence(req.params.id, "reservationID")
+    const resID = readID(req.params.id, "reservationID");
 
     try {
         const [checkStatus] = await sql`
-        SELECT * FROM Reservation
-        WHERE reservationID = ${resID}
-        AND deliveryStatus = 'Reserved'
+        SELECT * FROM Reservation AS r
+        WHERE r.reservationID = ${resID}
+        AND r.deliveryStatus = 'Reserved'
+        AND EXISTS (
+            SELECT 1 FROM FoodListing AS f
+            WHERE f.listingID = r.listingID
+            AND f.organisationID = ${req.user.organisationID}
+        )
         `;
         if (!checkStatus){
             return res.status(409).json({error: "Could not confirm reservation."})
         }
 
         const confirmed = await sql`
-        UPDATE Reservation 
-        SET deliveryStatus = 'Confirmed' 
-        WHERE reservationID = ${resID}
+        UPDATE Reservation AS r
+        SET deliveryStatus = 'Confirmed'
+        WHERE r.reservationID = ${resID}
+        AND EXISTS (
+            SELECT 1 FROM FoodListing AS f
+            WHERE f.listingID = r.listingID
+            AND f.organisationID = ${req.user.organisationID}
+        )
         RETURNING *
         `;
         return res.status(200).json(confirmed[0]);
@@ -83,23 +97,33 @@ export async function confirmReservation(req, res) {
 
 // Close reservation by updating status to "Complete"
 export async function closeReservation(req, res) {
-    const resID = checkIDExistence(req.params.id, "reservationID")
+    const resID = readID(req.params.id, "reservationID");
     const date = new Date()
 
     try {
         const [checkStatus] = await sql`
-        SELECT * FROM Reservation
-        WHERE reservationID = ${resID}
-        AND deliveryStatus = 'Confirmed'
+        SELECT * FROM Reservation AS r
+        WHERE r.reservationID = ${resID}
+        AND r.deliveryStatus = 'Confirmed'
+        AND EXISTS (
+            SELECT 1 FROM FoodListing AS f
+            WHERE f.listingID = r.listingID
+            AND f.organisationID = ${req.user.organisationID}
+        )
         `;
         if (!checkStatus){
             return res.status(409).json({error: "Could not complete reservation."})
         }
 
         const closed = await sql`
-        UPDATE Reservation 
-        SET deliveryStatus = 'Complete', completedAt = ${date} 
-        WHERE reservationID = ${resID}
+        UPDATE Reservation AS r
+        SET deliveryStatus = 'Complete', completedAt = ${date}
+        WHERE r.reservationID = ${resID}
+        AND EXISTS (
+            SELECT 1 FROM FoodListing AS f
+            WHERE f.listingID = r.listingID
+            AND f.organisationID = ${req.user.organisationID}
+        )
         RETURNING *
         `;
         return res.status(200).json(closed[0]);
@@ -111,12 +135,14 @@ export async function closeReservation(req, res) {
 
 // Delete (Cancel) reservation record (only if record's delivery status = "Reserved")
 export async function deleteReservation(req, res) {
-    const resID = checkIDExistence(req.params.id, "reservationID")
+    const resID = readID(req.params.id, "reservationID");
 
     try {
         const deleted = await sql`
         DELETE FROM reservation
-        WHERE reservationID = ${resID} AND deliveryStatus = 'Reserved'
+        WHERE reservationID = ${resID}
+        AND userID = ${req.user.userID}
+        AND deliveryStatus = 'Reserved'
         RETURNING listingID`
         if (deleted.length === 0){
             return res.status(409).json({message: "A confirmed/completed reservation cannot be deleted."})
